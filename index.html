@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Llegadas tarde</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 100vh;
+    background: #f3f3f3;
+  }
+  .panel { padding: 20px; }
+  textarea {
+    width: 100%;
+    height: calc(100vh - 80px);
+    padding: 10px;
+  }
+  button {
+    margin-top: 10px;
+    padding: 10px;
+    width: 100%;
+    cursor: pointer;
+  }
+  pre {
+    background: #111;
+    color: #0f0;
+    height: 100%;
+    overflow: auto;
+    padding: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <h3>Marcas</h3>
+  <textarea id="input"></textarea>
+  <button onclick="procesar()">Analizar</button>
+</div>
+
+<div class="panel">
+  <pre id="output"></pre>
+</div>
+
+<script>
+function aMinutos(hora) {
+  const [h, m] = hora.split(":").map(Number);
+  return h * 60 + m;
+}
+
+// Horarios especiales
+const horarios = {
+  "Griselda": { maniana: "08:00" },
+  "Romario": { maniana: "08:00", tarde: "14:30" },
+  "Enzo": { maniana: "08:00" },
+  "Renzo": { maniana: "08:00", tarde: "14:30" },
+  "Karen": { maniana: "08:00", tarde: "14:30" },
+  "Carlos": { maniana: "08:00", tarde: "14:30" },
+  "Norman": { maniana: "08:00" },
+  "Cristian": { maniana: "08:00", tarde: "14:30" },
+  "Diego": { maniana: "08:00" }
+};
+
+// horarios por defecto
+const DEFAULT_MANANA = "07:30";
+const DEFAULT_TARDE  = "14:00";
+
+function procesar() {
+  const texto = document.getElementById("input").value.trim();
+  const output = document.getElementById("output");
+
+  if (!texto) {
+    output.textContent = "Pegá datos.";
+    return;
+  }
+
+  let personas = {};
+
+  texto.split("\n").forEach(l => {
+    let [id, nombre, lugar, fecha, hora, tipo] = l.split("\t");
+
+    if (!personas[nombre]) personas[nombre] = {};
+    if (!personas[nombre][fecha]) personas[nombre][fecha] = [];
+
+    personas[nombre][fecha].push({hora, tipo});
+  });
+
+  let resultado = "";
+
+  for (let nombre in personas) {
+    resultado += "==== " + nombre + " ====\n";
+
+    const horario = horarios[nombre] || {};
+
+    const limiteManana = aMinutos(horario.maniana || DEFAULT_MANANA);
+    const limiteTarde  = aMinutos(horario.tarde || DEFAULT_TARDE);
+
+    for (let fecha in personas[nombre]) {
+      let marcas = personas[nombre][fecha];
+
+      marcas.sort((a,b) => aMinutos(a.hora) - aMinutos(b.hora));
+
+      let entradaManana = marcas.find(m => m.tipo === "Entrada");
+      let entradaTarde = marcas.find(m =>
+        m.tipo === "Entrada" && aMinutos(m.hora) > aMinutos("12:00")
+      );
+
+      // MAÑANA
+      if (entradaManana) {
+        let atraso = aMinutos(entradaManana.hora) - limiteManana;
+        if (atraso > 0) {
+          resultado += `${fecha} → Mañana tarde: ${atraso} min\n`;
+        }
+      }
+
+      // TARDE
+      if (entradaTarde && horario.tarde !== undefined) {
+        let atraso = aMinutos(entradaTarde.hora) - limiteTarde;
+        if (atraso > 0) {
+          resultado += `${fecha} → Tarde tarde: ${atraso} min\n`;
+        }
+      }
+    }
+
+    resultado += "\n";
+  }
+
+  output.textContent = resultado;
+}
+</script>
+
+</body>
+</html>

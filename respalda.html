@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Llegadas tarde</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 100vh;
+    background: #f3f3f3;
+  }
+
+  .panel {
+    padding: 20px;
+  }
+
+  textarea {
+    width: 100%;
+    height: calc(100vh - 80px);
+    resize: none;
+    padding: 10px;
+  }
+
+  button {
+    margin-top: 10px;
+    padding: 10px;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  pre {
+    background: #111;
+    color: #0f0;
+    height: 100%;
+    overflow: auto;
+    padding: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <h3>Marcas</h3>
+  <textarea id="input"></textarea>
+  <button onclick="procesar()">Analizar</button>
+</div>
+
+<div class="panel">
+  <pre id="output"></pre>
+</div>
+
+<script>
+function aMinutos(hora) {
+  const [h, m] = hora.split(":").map(Number);
+  return h * 60 + m;
+}
+
+const LIMITE_MANANA = aMinutos("07:30");
+const LIMITE_TARDE  = aMinutos("14:00");
+
+function procesar() {
+  const texto = document.getElementById("input").value.trim();
+  const output = document.getElementById("output");
+
+  if (!texto) {
+    output.textContent = "Pegá datos.";
+    return;
+  }
+
+  let personas = {};
+
+  texto.split("\n").forEach(l => {
+    let [id, nombre, lugar, fecha, hora, tipo] = l.split("\t");
+
+    if (!personas[nombre]) personas[nombre] = {};
+    if (!personas[nombre][fecha]) personas[nombre][fecha] = [];
+
+    personas[nombre][fecha].push({hora, tipo});
+  });
+
+  let resultado = "";
+
+  for (let nombre in personas) {
+    resultado += "==== " + nombre + " ====\n";
+
+    for (let fecha in personas[nombre]) {
+      let marcas = personas[nombre][fecha];
+
+      // ordenar por hora
+      marcas.sort((a,b) => aMinutos(a.hora) - aMinutos(b.hora));
+
+      // primera marca del día = entrada mañana
+      let entradaManana = marcas.find(m => m.tipo === "Entrada");
+
+      // buscar entrada tarde (después de las 12)
+      let entradaTarde = marcas.find(m => 
+        m.tipo === "Entrada" && aMinutos(m.hora) > aMinutos("12:00")
+      );
+
+      // MAÑANA
+      if (entradaManana) {
+        let minutos = aMinutos(entradaManana.hora) - LIMITE_MANANA;
+        if (minutos > 0) {
+          resultado += `${fecha} → Mañana tarde: ${minutos} min\n`;
+        }
+      }
+
+      // TARDE
+      if (entradaTarde) {
+        let minutos = aMinutos(entradaTarde.hora) - LIMITE_TARDE;
+        if (minutos > 0) {
+          resultado += `${fecha} → Tarde tarde: ${minutos} min\n`;
+        }
+      }
+    }
+
+    resultado += "\n";
+  }
+
+  output.textContent = resultado;
+}
+</script>
+
+</body>
+</html>
